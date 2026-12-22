@@ -365,6 +365,7 @@ export default function App() {
                 residential developments around Vadodara.</p>
             </div>
 
+            <AreaMap purpose={purpose} listings={projects} />
             <div className="project-grid">
               {projects.map((p) => (
                 <article className="project-card" key={p.id}>
