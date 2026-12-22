@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
 import { supabase } from "./lib/supabase.js";
+import AuthModal from "./AuthModal.jsx";
 import {
   Search, MapPin, ChevronDown, ArrowRight, Heart,
   Home, Building2, KeyRound, ShieldCheck, Menu, X,
@@ -131,6 +132,8 @@ export default function App() {
   const [liveProperties, setLiveProperties] = useState(null);
   const [liveProjects, setLiveProjects] = useState(null);
   const [dataStatus, setDataStatus] = useState("demo");
+  const [sessionUser, setSessionUser] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -536,7 +539,7 @@ export default function App() {
         </div>
       </footer>
 
-      {notice && <div className="toast">{notice}</div>}
+      {notice && <div className="toast">{notice}</div>}\n      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} onSuccess={(user) => { setSessionUser(user); showNotice("You are now logged in."); }} />}
     </div>
   );
 }
