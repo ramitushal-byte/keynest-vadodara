@@ -250,14 +250,10 @@ export default function App() {
           </nav>
 
           <div className="nav-actions">
-            <button className="login-btn"
-              onClick={() => showNotice("Account login will be available soon.")}>
-              Log in
+            <button className="login-btn" onClick={async () => { if (sessionUser) { await supabase.auth.signOut(); } else { setAuthOpen(true); } }}>
+              {sessionUser ? "Log out" : "Log in"}
             </button>
-            <button className="outline-btn"
-              onClick={() => showNotice("Owner and broker registration coming soon.")}>
-              List Property
-            </button>
+            <button className="outline-btn" onClick={() => setAuthOpen(true)}>List Property</button>
           </div>
         </div>
       </header>
@@ -518,7 +514,7 @@ export default function App() {
               <p>Owners, brokers and developers — bring your property
                 opportunities to KeyNest.</p>
             </div>
-            <button onClick={() => showNotice("Owner and broker registration coming soon.")}>
+            <button onClick={() => setAuthOpen(true)}>
               List your property <ArrowRight size={18} />
             </button>
           </div>
