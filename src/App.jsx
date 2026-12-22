@@ -137,6 +137,13 @@ export default function App() {
 
   React.useEffect(() => {
     if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => setSessionUser(data.session?.user || null));
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => setSessionUser(session?.user || null));
+    return () => authListener.subscription.unsubscribe();
+  }, []);
+
+  React.useEffect(() => {
+    if (!supabase) return;
     let cancelled = false;
     const loadApprovedInventory = async () => {
       setDataStatus("loading");
