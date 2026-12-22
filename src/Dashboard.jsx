@@ -39,7 +39,28 @@ export default function Dashboard({ user, onBack, onSignOut }) {
     setSaving(false);
   };
 
-  const updateListing = async (table, id, values) => { setMessage(""); const { error } = await supabase.from(table).update(values).eq("id", id); if (error) setMessage(error.message); else { setMessage("Listing updated successfully."); await load(); } };
+  const updateListing = async (table, id, values) => {
+    setMessage("");
+    const { data, error } = await supabase
+      .from(table)
+      .update(values)
+      .eq("id", id)
+      .select("id,approval_status,is_active")
+      .maybeSingle();
+
+    if (error) {
+      setMessage("Approval failed: " + error.message);
+      return;
+    }
+    if (!data) {
+      setMessage("No listing was updated. Please check the Super Admin database permissions (RLS).");
+      await load();
+      return;
+    }
+
+    setMessage("Saved successfully. Status: " + (data.approval_status || "updated"));
+    await load();
+  };
 
   const nav = [["overview","Overview",LayoutDashboard],["listings","My Listings",Building2],["enquiries","My Enquiries",MessageSquare],["visits","Site Visits",CalendarDays],["profile","My Profile",UserRound], ...(isSuperAdmin ? [["admin","Admin Review",ShieldCheck]] : [])];
   return <main className="dashboard-page">
