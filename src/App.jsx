@@ -217,6 +217,8 @@ export default function App() {
     );
   };
 
+  if (dashboardOpen && sessionUser) return <Dashboard user={sessionUser} onBack={() => setDashboardOpen(false)} onSignOut={async () => { await supabase.auth.signOut(); setSessionUser(null); setDashboardOpen(false); showNotice("You have logged out."); }} />;
+
   return (
     <div className="site">
       <div className="topbar">
