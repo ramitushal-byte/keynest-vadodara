@@ -1,5 +1,6 @@
 
 import React, { useState } from "react";
+import { supabase } from "./lib/supabase.js";
 import {
   Search, MapPin, ChevronDown, ArrowRight, Heart,
   Home, Building2, KeyRound, ShieldCheck, Menu, X,
@@ -127,6 +128,44 @@ export default function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [saved, setSaved] = useState([]);
   const [notice, setNotice] = useState("");
+  const [liveProperties, setLiveProperties] = useState(null);
+  const [liveProjects, setLiveProjects] = useState(null);
+  const [dataStatus, setDataStatus] = useState("demo");
+
+  React.useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    const loadApprovedInventory = async () => {
+      setDataStatus("loading");
+      const [propertyResult, projectResult] = await Promise.all([
+        supabase.from("properties").select("*").eq("approval_status", "approved").eq("is_active", true),
+        supabase.from("projects").select("*").eq("approval_status", "approved").eq("is_active", true)
+      ]);
+      if (cancelled) return;
+      if (propertyResult.error || projectResult.error) {
+        console.error("KeyNest inventory load failed", propertyResult.error || projectResult.error);
+        setDataStatus("error");
+        return;
+      }
+      const formatMoney = (value) => value == null ? "Price on request" :
+        new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
+      setLiveProperties((propertyResult.data || []).map((p) => ({
+        id: p.id, title: p.title, location: `${p.locality}, ${p.city || "Vadodara"}`,
+        price: p.purpose === "rent" ? `${formatMoney(p.price)} / ${p.rent_period || "month"}` : formatMoney(p.price),
+        type: p.property_type, beds: p.bedrooms ? `${p.bedrooms} BHK` : "NA",
+        area: p.area_sqft ? `${Number(p.area_sqft).toLocaleString("en-IN")} sq.ft.` : "Area on request",
+        image: p.cover_image_url || "", tag: "Verified listing"
+      })));
+      setLiveProjects((projectResult.data || []).map((p) => ({
+        id: p.id, name: p.name, location: `${p.locality}, ${p.city || "Vadodara"}`,
+        price: p.starting_price == null ? "Price on request" : `${formatMoney(p.starting_price)} onwards`,
+        status: p.project_status || "New Project", image: p.cover_image_url || ""
+      })));
+      setDataStatus("live");
+    };
+    loadApprovedInventory();
+    return () => { cancelled = true; };
+  }, []);
 
   const selectPurpose = (item) => {
     setPurpose(item);
@@ -141,8 +180,14 @@ export default function App() {
     window.setTimeout(() => setNotice(""), 3000);
   };
 
-  const activeListings = purpose === "Rent" ? rentalProperties : properties;
-  const filtered = activeListings.filter((p) => {
+  const activeListings = (liveProperties || (purpose === "Rent" ? rentalProperties : properties)).filter((p) =>
+    purpose === "Rent" ? (liveProperties ? true : true) : true
+  );
+  const displayedProperties = liveProperties ? liveProperties.filter((p) =>
+    purpose === "Rent" ? p.price.includes("/") : !p.price.includes("/")
+  ) : activeListings;
+  const displayedProjects = liveProjects || projects;
+  const filtered = displayedProperties.filter((p) => {
     const matchesCategory = category === "All Properties" ||
       p.type === category;
     const matchesSearch =
@@ -318,7 +363,7 @@ export default function App() {
                   {item === "All Properties" ? "All" : item}
                 </button>
               )}
-              <span className="result-count">{filtered.length} demo listings</span>
+              <span className="result-count">{filtered.length} {dataStatus === "live" ? "approved listings" : "demo listings"}</span>
             </div>
 
             <AreaMap purpose={purpose} listings={filtered} />
@@ -357,7 +402,7 @@ export default function App() {
               )) : <div className="empty-state">No matching demo properties. Try another filter.</div>}
             </div>
             <p className="demo-disclaimer">
-              Illustrative demo listings only. These are not verified or available properties.
+              {dataStatus === "live" ? "Only admin-approved active listings are shown. Availability and prices should be reconfirmed with the listing provider." : "Illustrative demo listings only. These are not verified or available properties."}
             </p>
           </div>
         </section>}
@@ -373,9 +418,9 @@ export default function App() {
                 residential developments around Vadodara.</p>
             </div>
 
-            <AreaMap purpose={purpose} listings={projects} />
+            <AreaMap purpose={purpose} listings={displayedProjects} />
             <div className="project-grid">
-              {projects.map((p) => (
+              {displayedProjects.map((p) => (
                 <article className="project-card" key={p.id}>
                   <div className="project-image">
                     <img src={photo(p.image)} alt={p.name} />
@@ -397,7 +442,7 @@ export default function App() {
               ))}
             </div>
             <p className="demo-disclaimer light-disclaimer">
-              Illustrative project names and prices only. No project is represented as a real or verified development.
+              {dataStatus === "live" ? "Only admin-approved active projects are shown. Project details and prices should be reconfirmed with the developer." : "Illustrative project names and prices only. No project is represented as a real or verified development."}
             </p>
           </div>
         </section>}
