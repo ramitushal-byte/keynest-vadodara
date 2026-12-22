@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { supabase } from "./lib/supabase.js";
 import AuthModal from "./AuthModal.jsx";
+import Dashboard from "./Dashboard.jsx";
 import {
   Search, MapPin, ChevronDown, ArrowRight, Heart,
   Home, Building2, KeyRound, ShieldCheck, Menu, X,
@@ -134,6 +135,7 @@ export default function App() {
   const [dataStatus, setDataStatus] = useState("demo");
   const [sessionUser, setSessionUser] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
 
   React.useEffect(() => {
     if (!supabase) return;
@@ -250,10 +252,10 @@ export default function App() {
           </nav>
 
           <div className="nav-actions">
-            <button className="login-btn" onClick={async () => { if (sessionUser) { await supabase.auth.signOut(); } else { setAuthOpen(true); } }}>
-              {sessionUser ? "Log out" : "Log in"}
+            <button className="login-btn" onClick={() => { if (sessionUser) setDashboardOpen(true); else setAuthOpen(true); }}>
+              {sessionUser ? "My Dashboard" : "Log in"}
             </button>
-            <button className="outline-btn" onClick={() => setAuthOpen(true)}>List Property</button>
+            <button className="outline-btn" onClick={() => { if (sessionUser) setDashboardOpen(true); else setAuthOpen(true); }}>List Property</button>
           </div>
         </div>
       </header>
@@ -542,7 +544,8 @@ export default function App() {
         </div>
       </footer>
 
-      {notice && <div className="toast">{notice}</div>}\n      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} onSuccess={(user) => { setSessionUser(user); showNotice("You are now logged in."); }} />}
+      {notice && <div className="toast">{notice}</div>}\n      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} onSuccess={(user) => { setSessionUser(user); setDashboardOpen(true); showNotice("You are now logged in."); }} />}
+      {dashboardOpen && sessionUser && <Dashboard user={sessionUser} onBack={() => setDashboardOpen(false)} onSignOut={async () => { await supabase.auth.signOut(); setSessionUser(null); setDashboardOpen(false); showNotice("You have logged out."); }} />}
     </div>
   );
 }
