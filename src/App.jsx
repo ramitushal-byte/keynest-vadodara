@@ -561,7 +561,8 @@ export default function App() {
           <p className="auth-intro">{enquiryTarget.title} · {enquiryTarget.location}</p>
           <form className="auth-form" onSubmit={async (event) => {
             event.preventDefault(); setEnquiryBusy(true); setEnquiryMessage("");
-            const fd = new FormData(event.currentTarget);
+            const formElement = event.currentTarget;
+            const fd = new FormData(formElement);
             const { error } = await supabase.from("enquiries").insert({
               property_id: enquiryTarget.id,
               buyer_name: String(fd.get("buyer_name")).trim(),
@@ -571,7 +572,7 @@ export default function App() {
               enquiry_type: String(fd.get("enquiry_type") || "general")
             });
             if (error) setEnquiryMessage(error.message);
-            else { setEnquiryMessage("Your enquiry has been sent to the property owner/broker."); event.currentTarget.reset(); }
+            else { setEnquiryMessage("Your enquiry has been sent to the property owner/broker."); formElement.reset(); }
             setEnquiryBusy(false);
           }}>
             <label>Your name<input name="buyer_name" required maxLength="120" placeholder="Full name"/></label>
