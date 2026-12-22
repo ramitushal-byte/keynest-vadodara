@@ -128,6 +128,14 @@ export default function App() {
   const [saved, setSaved] = useState([]);
   const [notice, setNotice] = useState("");
 
+  const selectPurpose = (item) => {
+    setPurpose(item);
+    window.setTimeout(() => {
+      document.getElementById(item === "New Projects" ? "projects" : "properties")
+        ?.scrollIntoView({ behavior: "smooth" });
+    }, 100);
+  };
+
   const showNotice = (message) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 3000);
@@ -177,12 +185,12 @@ export default function App() {
           </button>
 
           <nav className={mobileMenu ? "nav-links open" : "nav-links"}>
-            <a href="#properties" onClick={() => { setPurpose("Buy"); setMobileMenu(false); }}>Buy</a>
+            <a href="#properties" onClick={() => { selectPurpose("Buy"); setMobileMenu(false); }}>Buy</a>
             <a href="#properties" onClick={() => {
-              setPurpose("Rent");
+              selectPurpose("Rent");
               setMobileMenu(false);
             }}>Rent</a>
-            <a href="#projects" onClick={() => { setPurpose("New Projects"); setMobileMenu(false); }}>New Projects</a>
+            <a href="#projects" onClick={() => { selectPurpose("New Projects"); setMobileMenu(false); }}>New Projects</a>
             <a href="#about" onClick={() => setMobileMenu(false)}>About</a>
           </nav>
 
@@ -217,7 +225,7 @@ export default function App() {
                 {["Buy", "Rent", "New Projects"].map((item) => (
                   <button key={item}
                     className={purpose === item ? "active" : ""}
-                    onClick={() => setPurpose(item)}>
+                    onClick={() => selectPurpose(item)}>
                     {item}
                   </button>
                 ))}
