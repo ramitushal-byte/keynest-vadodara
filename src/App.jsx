@@ -30,6 +30,13 @@ const properties = [
   }
 ];
 
+
+const rentalProperties = [
+  { id: 101, title: "Bright 2 BHK Apartment", location: "Gotri, Vadodara", price: "₹18,000 / month", type: "Apartment", beds: "2 BHK", area: "1,100 sq.ft.", image: "photo-1600607687939-ce8a6c25118c", tag: "For Rent" },
+  { id: 102, title: "Spacious 3 BHK Home", location: "Bhayli, Vadodara", price: "₹25,000 / month", type: "Villa", beds: "3 BHK", area: "1,650 sq.ft.", image: "photo-1600607687920-4e2a09cf159d", tag: "For Rent" },
+  { id: 103, title: "Ready-to-move 2 BHK", location: "Alkapuri, Vadodara", price: "₹22,000 / month", type: "Apartment", beds: "2 BHK", area: "1,050 sq.ft.", image: "photo-1600566753086-00f18fb6b3ea", tag: "For Rent" }
+];
+
 const projects = [
   {
     id: 1, name: "The Grand Residences",
@@ -57,6 +64,61 @@ const projects = [
 const photo = (id) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=85`;
 
+const areaPins = [
+  { name: "Gotri", coords: [22.322, 73.151] },
+  { name: "Bhayli", coords: [22.285, 73.135] },
+  { name: "Sevasi", coords: [22.334, 73.126] },
+  { name: "Alkapuri", coords: [22.310, 73.181] },
+  { name: "Akota", coords: [22.293, 73.178] },
+  { name: "Manjalpur", coords: [22.270, 73.194] },
+  { name: "Karelibaug", coords: [22.325, 73.198] },
+  { name: "Sama", coords: [22.342, 73.190] },
+  { name: "Vasna", coords: [22.282, 73.160] },
+  { name: "Waghodia Road", coords: [22.305, 73.225] }
+];
+
+function AreaMap({ purpose, listings }) {
+  const mapRef = React.useRef(null);
+  const mapInstance = React.useRef(null);
+  const metricTitle = purpose === "Rent" ? "Average rent" : purpose === "New Projects" ? "New-project rate" : "Average sale rate";
+  const metricUnit = purpose === "Rent" ? "/ month" : "/ sq.ft.";
+  React.useEffect(() => {
+    if (!mapRef.current || !window.L) return;
+    if (mapInstance.current) mapInstance.current.remove();
+    const map = window.L.map(mapRef.current, { scrollWheelZoom: false }).setView([22.307, 73.181], 12);
+    mapInstance.current = map;
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+    areaPins.forEach((area) => {
+      const count = listings.filter((p) => p.location.toLowerCase().startsWith(area.name.toLowerCase())).length;
+      const marker = window.L.circleMarker(area.coords, {
+        radius: 9 + Math.min(count, 4) * 2,
+        color: "#153e33",
+        weight: 2,
+        fillColor: "#c5a66b",
+        fillOpacity: 0.9
+      }).addTo(map);
+      marker.bindPopup(`<strong>${area.name}</strong><br/>${count} demo listing(s)<br/>${metricTitle}: awaiting verified data`);
+    });
+    return () => { map.remove(); mapInstance.current = null; };
+  }, [purpose, listings]);
+  return (
+    <div className="market-map-wrap">
+      <div className="market-map-heading">
+        <div>
+          <div className="eyebrow"><span></span> VADODARA AREA MAP</div>
+          <h3>Explore availability by locality</h3>
+          <p>{metricTitle} <b>{metricUnit}</b> will appear when verified, current market data is available.</p>
+        </div>
+        <span className="map-live-label">DEMO INVENTORY · RATES NOT VERIFIED</span>
+      </div>
+      <div className="market-map" ref={mapRef} aria-label="Map of Vadodara localities" />
+      <div className="map-footnote">Map pins show illustrative demo-listing counts only. No current average price is being claimed.</div>
+    </div>
+  );
+}
+
 export default function App() {
   const [purpose, setPurpose] = useState("Buy");
   const [category, setCategory] = useState("All Properties");
@@ -71,7 +133,8 @@ export default function App() {
     window.setTimeout(() => setNotice(""), 3000);
   };
 
-  const filtered = properties.filter((p) => {
+  const activeListings = purpose === "Rent" ? rentalProperties : properties;
+  const filtered = activeListings.filter((p) => {
     const matchesCategory = category === "All Properties" ||
       p.type === category;
     const matchesSearch =
@@ -114,12 +177,12 @@ export default function App() {
           </button>
 
           <nav className={mobileMenu ? "nav-links open" : "nav-links"}>
-            <a href="#properties" onClick={() => setMobileMenu(false)}>Buy</a>
+            <a href="#properties" onClick={() => { setPurpose("Buy"); setMobileMenu(false); }}>Buy</a>
             <a href="#properties" onClick={() => {
               setPurpose("Rent");
               setMobileMenu(false);
             }}>Rent</a>
-            <a href="#projects" onClick={() => setMobileMenu(false)}>New Projects</a>
+            <a href="#projects" onClick={() => { setPurpose("New Projects"); setMobileMenu(false); }}>New Projects</a>
             <a href="#about" onClick={() => setMobileMenu(false)}>About</a>
           </nav>
 
@@ -228,12 +291,12 @@ export default function App() {
           </div>
         </section>
 
-        <section className="section properties-section" id="properties">
+        {purpose !== "New Projects" && <section className="section properties-section" id="properties">
           <div className="container">
             <div className="section-heading">
               <div>
-                <div className="eyebrow"><span></span> EXPLORE PROPERTIES</div>
-                <h2>Spaces worth<br /><em>coming home to.</em></h2>
+                <div className="eyebrow"><span></span> {purpose === "Rent" ? "HOMES FOR RENT" : "PROPERTY FOR SALE"}</div>
+                <h2>{purpose === "Rent" ? <>Find your next<br /><em>place to rent.</em></> : <>Spaces worth<br /><em>coming home to.</em></>}</h2>
               </div>
               <p>From your first apartment to your next investment,
                 explore possibilities around the city.</p>
@@ -249,6 +312,8 @@ export default function App() {
               )}
               <span className="result-count">{filtered.length} demo listings</span>
             </div>
+
+            <AreaMap purpose={purpose} listings={filtered} />
 
             <div className="property-grid">
               {filtered.length ? filtered.map((p) => (
@@ -287,9 +352,9 @@ export default function App() {
               Illustrative demo listings only. These are not verified or available properties.
             </p>
           </div>
-        </section>
+        </section>}
 
-        <section className="projects-section" id="projects">
+        {purpose === "New Projects" && <section className="projects-section active-projects" id="projects">
           <div className="container">
             <div className="section-heading project-heading">
               <div>
@@ -326,7 +391,7 @@ export default function App() {
               Illustrative project names and prices only. No project is represented as a real or verified development.
             </p>
           </div>
-        </section>
+        </section>}
 
         <section className="section categories-section">
           <div className="container">
