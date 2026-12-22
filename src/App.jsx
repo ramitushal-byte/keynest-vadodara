@@ -136,10 +136,13 @@ export default function App() {
   const [sessionUser, setSessionUser] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [enquiryTarget, setEnquiryTarget] = useState(null);
+  const [enquiryBusy, setEnquiryBusy] = useState(false);
+  const [enquiryMessage, setEnquiryMessage] = useState("");
 
   React.useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSessionUser(data.session?.user || null));
+    supabase.auth.getSession().then(({ data }) => { const user = data.session?.user || null; setSessionUser(user); if (user) setDashboardOpen(true); });
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => setSessionUser(session?.user || null));
     return () => authListener.subscription.unsubscribe();
   }, []);
@@ -403,8 +406,11 @@ export default function App() {
                     </div>
                     <div className="property-bottom">
                       <strong>{p.price}</strong>
-                      <button onClick={() => showNotice("Property enquiry will be available soon.")}>
-                        View details <ArrowRight size={16} />
+                      <button onClick={() => {
+                        if (liveProperties) { setEnquiryTarget(p); setEnquiryMessage(""); }
+                        else showNotice("Enquiries will be available on verified live listings.");
+                      }}>
+                        Enquire now <ArrowRight size={16} />
                       </button>
                     </div>
                   </div>
@@ -546,6 +552,39 @@ export default function App() {
         </div>
       </footer>
 
+
+      {enquiryTarget && <div className="auth-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setEnquiryTarget(null)}>
+        <section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="enquiry-title">
+          <button className="auth-close" onClick={() => setEnquiryTarget(null)} aria-label="Close">×</button>
+          <div className="eyebrow"><span/> KEYNEST PROPERTY ENQUIRY</div>
+          <h2 id="enquiry-title">Interested in this property?</h2>
+          <p className="auth-intro">{enquiryTarget.title} · {enquiryTarget.location}</p>
+          <form className="auth-form" onSubmit={async (event) => {
+            event.preventDefault(); setEnquiryBusy(true); setEnquiryMessage("");
+            const fd = new FormData(event.currentTarget);
+            const { error } = await supabase.from("enquiries").insert({
+              property_id: enquiryTarget.id,
+              buyer_name: String(fd.get("buyer_name")).trim(),
+              buyer_phone: String(fd.get("buyer_phone")).trim(),
+              buyer_email: String(fd.get("buyer_email") || "").trim() || null,
+              message: String(fd.get("message") || "").trim() || null,
+              enquiry_type: String(fd.get("enquiry_type") || "general")
+            });
+            if (error) setEnquiryMessage(error.message);
+            else { setEnquiryMessage("Your enquiry has been sent to the property owner/broker."); event.currentTarget.reset(); }
+            setEnquiryBusy(false);
+          }}>
+            <label>Your name<input name="buyer_name" required maxLength="120" placeholder="Full name"/></label>
+            <label>Mobile number<input name="buyer_phone" required type="tel" maxLength="20" placeholder="Your contact number"/></label>
+            <label>Email (optional)<input name="buyer_email" type="email" placeholder="you@example.com"/></label>
+            <label>Enquiry type<select name="enquiry_type"><option value="general">General enquiry</option><option value="callback">Request a callback</option><option value="site_visit">Schedule a site visit</option></select></label>
+            <label>Message<textarea name="message" rows="3" placeholder="Tell us what you would like to know"/></label>
+            <button className="auth-submit" disabled={enquiryBusy}>{enquiryBusy?"Sending…":"Send enquiry"}</button>
+          </form>
+          {enquiryMessage && <p className="auth-message" role="status">{enquiryMessage}</p>}
+          <p className="auth-footnote">Your contact details will be shared with the owner/broker responsible for this listing.</p>
+        </section>
+      </div>}
       {notice && <div className="toast">{notice}</div>}\n      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} onSuccess={(user) => { setSessionUser(user); setDashboardOpen(true); showNotice("You are now logged in."); }} />}
       {dashboardOpen && sessionUser && <Dashboard user={sessionUser} onBack={() => setDashboardOpen(false)} onSignOut={async () => { await supabase.auth.signOut(); setSessionUser(null); setDashboardOpen(false); showNotice("You have logged out."); }} />}
     </div>
