@@ -18,8 +18,8 @@ export default function Dashboard({ user, onBack, onSignOut }) {
   const load = async () => {
     setLoading(true);
     const [p, pr, e] = await Promise.all([
-      supabase.from("properties").select("*").order("created_at",{ascending:false}).then(r => isSuperAdmin ? r : supabase.from("properties").select("*").eq("owner_id", user.id).order("created_at",{ascending:false})),
-      supabase.from("projects").select("*").order("created_at",{ascending:false}).then(r => isSuperAdmin ? r : supabase.from("projects").select("*").eq("owner_id", user.id).order("created_at",{ascending:false})),
+      (isSuperAdmin ? supabase.from("properties").select("*") : supabase.from("properties").select("*").eq("owner_id", user.id)).order("created_at",{ascending:false}),
+      (isSuperAdmin ? supabase.from("projects").select("*") : supabase.from("projects").select("*").eq("owner_id", user.id)).order("created_at",{ascending:false}),
       (isSuperAdmin ? supabase.from("enquiries").select("id,buyer_name,buyer_phone,buyer_email,message,enquiry_type,preferred_visit_at,created_at,properties!inner(title,owner_id)") : supabase.from("enquiries").select("id,buyer_name,buyer_phone,buyer_email,message,enquiry_type,preferred_visit_at,created_at,properties!inner(title,owner_id)").eq("properties.owner_id",user.id)).order("created_at",{ascending:false})
     ]);
     setProperties(p.data || []); setProjects(pr.data || []); setEnquiries(e.data || []);
