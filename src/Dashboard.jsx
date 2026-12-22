@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase.js";
-import { ArrowLeft, LogOut, RefreshCw, LayoutDashboard, Building2, MessageSquare, CalendarDays, UserRound, Plus } from "lucide-react";
+import { ArrowLeft, LogOut, RefreshCw, LayoutDashboard, Building2, MessageSquare, CalendarDays, UserRound, Plus, ShieldCheck } from "lucide-react";
 
 export default function Dashboard({ user, onBack, onSignOut }) {
   const role = user.user_metadata?.account_type || "owner";
+  const isSuperAdmin = user.app_metadata?.role === "super_admin";
   const [tab, setTab] = useState("overview");
   const [properties, setProperties] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -17,9 +18,9 @@ export default function Dashboard({ user, onBack, onSignOut }) {
   const load = async () => {
     setLoading(true);
     const [p, pr, e] = await Promise.all([
-      supabase.from("properties").select("*").eq("owner_id", user.id).order("created_at",{ascending:false}),
-      supabase.from("projects").select("*").eq("owner_id", user.id).order("created_at",{ascending:false}),
-      supabase.from("enquiries").select("id,buyer_name,buyer_phone,buyer_email,message,enquiry_type,preferred_visit_at,created_at,properties!inner(title,owner_id)").eq("properties.owner_id",user.id).order("created_at",{ascending:false})
+      supabase.from("properties").select("*").order("created_at",{ascending:false}).then(r => isSuperAdmin ? r : supabase.from("properties").select("*").eq("owner_id", user.id).order("created_at",{ascending:false})),
+      supabase.from("projects").select("*").order("created_at",{ascending:false}).then(r => isSuperAdmin ? r : supabase.from("projects").select("*").eq("owner_id", user.id).order("created_at",{ascending:false})),
+      (isSuperAdmin ? supabase.from("enquiries").select("id,buyer_name,buyer_phone,buyer_email,message,enquiry_type,preferred_visit_at,created_at,properties!inner(title,owner_id)") : supabase.from("enquiries").select("id,buyer_name,buyer_phone,buyer_email,message,enquiry_type,preferred_visit_at,created_at,properties!inner(title,owner_id)").eq("properties.owner_id",user.id)).order("created_at",{ascending:false})
     ]);
     setProperties(p.data || []); setProjects(pr.data || []); setEnquiries(e.data || []);
     if (p.error || pr.error || e.error) setMessage((p.error || pr.error || e.error).message);
@@ -38,13 +39,15 @@ export default function Dashboard({ user, onBack, onSignOut }) {
     setSaving(false);
   };
 
-  const nav = [["overview","Overview",LayoutDashboard],["listings","My Listings",Building2],["enquiries","My Enquiries",MessageSquare],["visits","Site Visits",CalendarDays],["profile","My Profile",UserRound]];
+  const updateListing = async (table, id, values) => { setMessage(""); const { error } = await supabase.from(table).update(values).eq("id", id); if (error) setMessage(error.message); else { setMessage("Listing updated successfully."); await load(); } };
+
+  const nav = [["overview","Overview",LayoutDashboard],["listings","My Listings",Building2],["enquiries","My Enquiries",MessageSquare],["visits","Site Visits",CalendarDays],["profile","My Profile",UserRound], ...(isSuperAdmin ? [["admin","Admin Review",ShieldCheck]] : [])];
   return <main className="dashboard-page">
     <header className="dashboard-top"><button onClick={onBack}><ArrowLeft size={16}/> Public website</button><strong>key<span>nest</span><small>PARTNER SPACE</small></strong><button onClick={onSignOut}><LogOut size={16}/> Log out</button></header>
     <div className="dashboard-shell">
-      <aside className="dashboard-sidebar"><div className="dashboard-user"><b>{user.user_metadata?.full_name || user.email}</b><small>{role === "broker" ? "Broker account" : "Property owner account"}</small></div>{nav.map(([id,label,Icon])=><button key={id} className={tab===id?"dashboard-nav active":"dashboard-nav"} onClick={()=>setTab(id)}><Icon size={17}/>{label}</button>)}</aside>
+      <aside className="dashboard-sidebar"><div className="dashboard-user"><b>{user.user_metadata?.full_name || user.email}</b><small>{isSuperAdmin ? "Super administrator" : role === "broker" ? "Broker account" : "Property owner account"}</small></div>{nav.map(([id,label,Icon])=><button key={id} className={tab===id?"dashboard-nav active":"dashboard-nav"} onClick={()=>setTab(id)}><Icon size={17}/>{label}</button>)}</aside>
       <section className="dashboard-content">
-        <div className="dashboard-heading"><div><div className="eyebrow"><span/> KEYNEST PARTNER SPACE</div><h1>{nav.find(x=>x[0]===tab)[1]}</h1><p>Manage your property activity in one place.</p></div><button className="dashboard-refresh" onClick={load}><RefreshCw size={15}/> Refresh</button></div>
+        <div className="dashboard-heading"><div><div className="eyebrow"><span/> {isSuperAdmin ? "KEYNEST ADMIN CONSOLE" : "KEYNEST PARTNER SPACE"}</div><h1>{nav.find(x=>x[0]===tab)?.[1] || "Dashboard"}</h1><p>{isSuperAdmin ? "Review submissions and manage platform listings." : "Manage your property activity in one place."}</p></div><button className="dashboard-refresh" onClick={load}><RefreshCw size={15}/> Refresh</button></div>
         {message && <p className="dashboard-message">{message}</p>}
         {loading ? <p>Loading your workspace…</p> : <>
           {tab==="overview" && <><div className="dashboard-stats"><article><small>My properties</small><b>{properties.length}</b></article><article><small>My projects</small><b>{projects.length}</b></article><article><small>Enquiries received</small><b>{enquiries.length}</b></article></div><div className="dashboard-panel"><h2>Quick actions</h2><button className="dashboard-submit" onClick={()=>setTab("listings")}> <Plus size={16}/> Add a listing</button></div><p className="dashboard-note">New listings remain pending until KeyNest admin approval.</p></>}
@@ -54,7 +57,8 @@ export default function Dashboard({ user, onBack, onSignOut }) {
           </form></div><div className="dashboard-panel"><h2>Your submitted listings</h2>{[...properties.map(x=>({...x,label:x.title,type:"Property"})),...projects.map(x=>({...x,label:x.name,type:"Project"}))].map(x=><div className="dashboard-row" key={x.id}><div><b>{x.label}</b><small>{x.type} · {x.locality}</small></div><span>{x.approval_status}</span></div>)}{properties.length+projects.length===0&&<p>No listings submitted yet.</p>}</div></>}
           {tab==="enquiries" && <div className="dashboard-panel"><h2>Enquiries on your listings</h2>{enquiries.length===0?<p>No enquiries yet. They will appear here when buyers contact you.</p>:enquiries.map(x=><article className="enquiry-card" key={x.id}><b>{x.buyer_name}</b><small>{x.properties?.title}</small><p><a href={"tel:"+x.buyer_phone}>{x.buyer_phone}</a> {x.buyer_email||""}</p><p>{x.message}</p><small>{new Date(x.created_at).toLocaleString("en-IN")}</small></article>)}</div>}
           {tab==="visits" && <div className="dashboard-panel"><h2>Site visit requests</h2>{enquiries.filter(x=>x.enquiry_type==="site_visit").map(x=><article className="enquiry-card" key={x.id}><b>{x.buyer_name}</b><p>{x.properties?.title}</p><p>{x.buyer_phone}</p><small>{x.preferred_visit_at||"Time to be confirmed"}</small></article>)}{!enquiries.some(x=>x.enquiry_type==="site_visit")&&<p>No site visits requested yet.</p>}</div>}
-          {tab==="profile" && <div className="dashboard-panel"><h2>Account information</h2><p>Name: {user.user_metadata?.full_name||"Not provided"}</p><p>Email: {user.email}</p><p>Account type: {role}</p></div>}
+          {tab==="profile" && <div className="dashboard-panel"><h2>Account information</h2><p>Name: {user.user_metadata?.full_name||"Not provided"}</p><p>Email: {user.email}</p><p>Account type: {isSuperAdmin ? "Super administrator" : role}</p></div>}
+          {tab==="admin" && isSuperAdmin && <><div className="dashboard-panel"><h2>Property approvals</h2>{properties.length===0?<p>No property submissions.</p>:properties.map(x=><article className="enquiry-card" key={x.id}><b>{x.title}</b><small>{x.locality}, {x.city} · {x.purpose} · {x.approval_status} · Owner: {x.owner_id}</small><div className="admin-actions"><button onClick={()=>updateListing("properties",x.id,{approval_status:"approved",is_active:true})}>Approve</button><button onClick={()=>updateListing("properties",x.id,{approval_status:"rejected"})}>Reject</button><button onClick={()=>updateListing("properties",x.id,{is_active:false})}>Deactivate</button></div></article>)}</div><div className="dashboard-panel"><h2>Project approvals</h2>{projects.length===0?<p>No project submissions.</p>:projects.map(x=><article className="enquiry-card" key={x.id}><b>{x.name}</b><small>{x.locality}, {x.city} · {x.approval_status} · Owner: {x.owner_id}</small><div className="admin-actions"><button onClick={()=>updateListing("projects",x.id,{approval_status:"approved",is_active:true})}>Approve</button><button onClick={()=>updateListing("projects",x.id,{approval_status:"rejected"})}>Reject</button><button onClick={()=>updateListing("projects",x.id,{is_active:false})}>Deactivate</button></div></article>)}</div></> }
         </>}
       </section>
     </div>
